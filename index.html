@@ -313,6 +313,7 @@ table.ss{border-collapse:collapse;width:100%;min-width:860px;font-size:14px}
 table.ss th,table.ss td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;white-space:normal;font-variant-numeric:tabular-nums}
 table.ss thead th{position:sticky;top:0;background:var(--sunken);color:var(--ink);font-size:12.5px;font-weight:700;z-index:1;white-space:nowrap}
 table.ss td.n{text-align:right;white-space:nowrap}
+table.ss td.qty{text-align:center;font-weight:700;font-size:16px;width:76px}
 table.ss td.c{text-align:center;color:var(--muted);width:42px}
 table.ss tr.grp td{background:var(--bg);padding:7px 8px}
 table.ss tr.isdone td{opacity:.6}
@@ -723,12 +724,13 @@ function vSheet(){
     for(const c of cats){
       c.rows.sort((a,b)=>ord.indexOf(a.st)-ord.indexOf(b.st)||(a.o.date+(a.o.time||'99')).localeCompare(b.o.date+(b.o.time||'99'))||a.rank-b.rank);
       const left=c.rows.filter(x=>x.st==='moi').reduce((a,x)=>a+(x.l.qty||0),0),all=c.rows.filter(x=>x.st!=='huy').reduce((a,x)=>a+(x.l.qty||0),0);
-      body+=`<tr class="grp"><td colspan="8"><span class="tag" style="--h:${hueOf(c.cat)}">${esc(c.cat)}</span> <span class="small muted num">${all} cái · còn ${left} chưa làm</span></td></tr>`;
+      body+=`<tr class="grp"><td colspan="9"><span class="tag" style="--h:${hueOf(c.cat)}">${esc(c.cat)}</span> <span class="small muted num">${all} cái · còn ${left} chưa làm</span></td></tr>`;
       for(const x of c.rows){
         const o=x.o,ck=o.customerId||customerKey(o.customer,o.contact);
         body+=`<tr class="${x.st==='xong'?'isdone':''} ${x.st==='huy'?'huy':''}">
          <td class="c">${++n}</td>
-         <td><button class="nm" data-act="order" data-id="${x.id}" data-ym="${x.ym}" title="Mở đơn">${thumb(x.l.pid,x.l.name,'sm')}<span>${x.l.qty>1?x.l.qty+' × ':''}${esc(x.l.name||'Món khác')}</span></button></td>
+         <td><button class="nm" data-act="order" data-id="${x.id}" data-ym="${x.ym}" title="Mở đơn">${thumb(x.l.pid,x.l.name,'sm')}<span>${esc(x.l.name||'Món khác')}</span></button></td>
+         <td class="n qty">${x.l.qty||0}</td>
          <td>${x.l.note?`<mark class="tnote">${esc(x.l.note)}</mark>`:''}</td>
          <td class="n">${money((x.l.qty||0)*(x.l.price||0))}</td>
          <td>${o.note?`<mark class="tnote">${esc(o.note)}</mark>`:''}</td>
@@ -740,7 +742,7 @@ function vSheet(){
     }
     const tot=list.filter(x=>x.st!=='huy'),qty=tot.reduce((a,x)=>a+(x.l.qty||0),0),money_=tot.reduce((a,x)=>a+(x.l.qty||0)*(x.l.price||0),0);
     return`<section><div class="ss-h"><h2>${GROUP[g]} ${label?'· '+label:''}</h2><span class="ss-tot">${qty} món · ${money(money_)}</span></div>
-     ${list.length?`<div class="sheet-wrap"><table class="ss"><thead><tr><th>STT</th><th>Tên bánh</th><th>Mô tả bánh</th><th>Giá</th><th>Ghi chú của khách</th><th>Khách hàng</th><th>Ngày hẹn giao</th><th>Trạng thái</th></tr></thead><tbody>${body}</tbody></table></div>`:'<div class="empty">Không có món nào.</div>'}</section>`;
+     ${list.length?`<div class="sheet-wrap"><table class="ss"><thead><tr><th>STT</th><th>Tên bánh</th><th>Số lượng</th><th>Mô tả bánh</th><th>Giá</th><th>Ghi chú của khách</th><th>Khách hàng</th><th>Ngày hẹn giao</th><th>Trạng thái</th></tr></thead><tbody>${body}</tbody></table></div>`:'<div class="empty">Không có món nào.</div>'}</section>`;
   };
   const gtab=state.shG;
   const gseg=`<div class="chips">${[['all','Cả 3 bảng'],...Object.entries(GROUP)].map(([k,l])=>`<button class="chip" data-act="shg" data-k="${k}" aria-pressed="${gtab===k}">${l} (${rows.filter(x=>(k==='all'||x.g===k)&&x.st!=='huy').reduce((a,x)=>a+(x.l.qty||0),0)})</button>`).join('')}</div>`;
