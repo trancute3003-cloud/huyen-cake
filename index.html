@@ -1539,6 +1539,26 @@ function showDenied(auth,email){
   $('out').onclick=()=>auth.signOut();
 }
 let started=false;
+/* Dọn một lần toàn bộ dữ liệu chạy thử trước khi dùng chính thức (chủ tiệm yêu cầu ngày 16/12/2026).
+   Xóa đơn, bán lẻ, nhập hàng, khách nợ, khách hàng, bảng giá, nguồn nhập, ảnh; bảng giá ban đầu được nạp lại ngay sau đó.
+   Chỉ chạy trước 01/01/2027 và chỉ một lần nhờ cờ meta/reset-thu. */
+async function resetTrial(fs){
+  if(realToday()>='2027-01-01')return false;
+  const flag=fs.collection('meta').doc('reset-thu');
+  if((await flag.get({source:'server'})).exists)return false;
+  setSync('busy','Đang dọn dữ liệu chạy thử…');
+  showMsg('<div class="empty">Đang dọn dữ liệu chạy thử để bắt đầu sổ chính thức…</div>');
+  const cols=['products','sources','pimg','customers','meta'];
+  for(let y=2026;y<=2028;y++)for(let m=1;m<=12;m++)for(const k of['orders','retail','purchases','debts'])cols.push(`m/${y}-${pad(m)}/${k}`);
+  const refs=[];
+  for(let i=0;i<cols.length;i+=12){
+    const snaps=await Promise.all(cols.slice(i,i+12).map(c=>fs.collection(c).get({source:'server'})));
+    for(const sn of snaps)sn.docs.forEach(d=>refs.push(d.ref));
+  }
+  for(let i=0;i<refs.length;i+=400){const b=fs.batch();refs.slice(i,i+400).forEach(r=>b.delete(r));await b.commit()}
+  await flag.set({at:new Date().toISOString(),deleted:refs.length});
+  return true;
+}
 async function start(fs,auth,u){
   setSync('busy','Đang tải…');
   let first;
@@ -1547,6 +1567,8 @@ async function start(fs,auth,u){
     if(e?.code==='permission-denied')return showDenied(auth,u.email);
     setSync('off','Chưa kết nối được');showMsg('<div class="empty">Chưa kết nối được với sổ. Hãy kiểm tra mạng rồi tải lại trang.</div>');return;
   }
+  try{if(await resetTrial(fs))first={empty:true}}
+  catch(e){setSync('off','Chưa dọn xong');showMsg('<div class="empty">Chưa dọn xong dữ liệu chạy thử. Hãy kiểm tra mạng rồi tải lại trang.</div>');return}
   if(first.empty){
     const b=fs.batch();
     for(const[c,id,d]of SEED)b.set(fs.collection(c).doc(id),d);
