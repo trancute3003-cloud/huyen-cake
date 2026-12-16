@@ -329,6 +329,13 @@ table.ss select.s-huy{background:var(--sunken);color:var(--muted)}
 .ss-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .ss-tot{font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .hist{display:flex;flex-direction:column}
+.row.bs{gap:10px}
+.bs-rank{width:22px;flex:none;text-align:center;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.bs-bar{display:block;height:5px;background:var(--sunken);border-radius:3px;margin-top:5px;overflow:hidden}
+.bs-bar i{display:block;height:100%;background:var(--c1);border-radius:3px}
+.bs-q{display:flex;flex-direction:column;align-items:flex-end;flex:none;font-variant-numeric:tabular-nums}
+.bs-q b{font-size:18px;line-height:1.2}
+.bs-q small{font-size:12px;color:var(--muted)}
 .homebar{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
 .homebar .seg{flex:1 1 320px;min-width:0}
 .homebar .seg button{line-height:1.25}
@@ -480,7 +487,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const $=id=>document.getElementById(id);
 
 let db=null,uid=null;
-const state={view:'homnay',ym:ymOf(workDay()),day:workDay(),st:'all',q:'',repYear:Number(workDay().slice(0,4)),repMonth:'all',priceTab:'banh',og:'all',rg:'banh',cq:'',shMode:'today',shPick:workDay(),shYm:ymOf(workDay()),shG:'all',shHide:false,homeMode:'today',homeTab:'don',mg:'all',homePick:workDay(),yearReady:false,debtReady:false,debtYms:[]};
+const state={view:'homnay',ym:ymOf(workDay()),day:workDay(),st:'all',q:'',repYear:Number(workDay().slice(0,4)),repMonth:'all',priceTab:'banh',og:'all',rg:'banh',cq:'',shMode:'today',shPick:workDay(),shYm:ymOf(workDay()),shG:'all',shHide:false,bsPer:'day',bsG:'all',homeMode:'today',homeTab:'don',mg:'all',homePick:workDay(),yearReady:false,debtReady:false,debtYms:[]};
 const P={products:{},sources:{},customers:{},pimg:{}};let catalogReady=false;
 const M={};const watching={};
 const data=ym=>M[ym]||(M[ym]={orders:{},retail:{},purchases:{},debts:{},ready:new Set()});
@@ -631,31 +638,51 @@ function vMake(list,d){
 }
 const homeDay=()=>state.homeMode==='tomorrow'?shiftDay(workDay(),1):state.homeMode==='pick'?state.homePick:workDay();
 function watchDay(d){const ym=ymOf(d);watch(ym);watch(shiftYm(ym,1))}
+/* Bán chạy: gộp món từ đơn đặt (chưa hủy, theo ngày giao) và bán lẻ trong khoảng ngày. */
+function bestSellers(from,to){
+  const map={},add=(key,pid,name,g,qty,amt,isOrder)=>{const x=map[key]||(map[key]={pid,name,g,qty:0,amt:0,orders:0,retail:0});x.qty+=qty;x.amt+=amt;if(isOrder)x.orders++;else x.retail+=qty};
+  for(let ym=ymOf(from);ym<=ymOf(to);ym=shiftYm(ym,1)){
+    const m=data(ym);
+    for(const o of Object.values(m.orders)){
+      if(o.status==='huy'||o.date<from||o.date>to)continue;
+      for(const l of o.lines||[]){const g=GROUP[l.group]?l.group:'banh';add(l.pid||'n:'+(l.name||'Món khác'),l.pid,l.name||'Món khác',g,l.qty||0,(l.qty||0)*(l.price||0),true)}
+    }
+    for(const[d,doc]of Object.entries(m.retail)){
+      if(d<from||d>to)continue;
+      for(const[pid,q]of Object.entries(doc.items||{})){if(!q)continue;const p=P.products[pid];add(pid,pid,p?.name||'Sản phẩm đã xóa',p?.group||'banh',q,q*priceAt(p,d),false)}
+    }
+  }
+  return Object.values(map).sort((a,b)=>b.qty-a.qty||b.amt-a.amt);
+}
 function vHome(){
   const d=homeDay(),ym=ymOf(d),cat=[P.products,P.sources],mode=state.homeMode,now=workDay();
-  const mm=[data(ym)],next=data(shiftYm(ym,1));
+  const mm=[data(ym)];
   const today=summarize(mm,...cat,d,d),mon=summarize(mm,...cat,ym+'-01',d);
-  const all=[...Object.entries(mm[0].orders),...Object.entries(next.orders)];
-  const open=o=>o.status==='moi'||o.status==='dang';
-  const late=mode==='today'?all.filter(([,o])=>o.date<realToday()&&open(o)).sort(orderSort):[];
-  const tod=all.filter(([,o])=>o.date===d&&o.status!=='huy').sort(orderSort);
-  const soon=all.filter(([,o])=>o.date>d&&o.date<=shiftDay(d,7)&&open(o)).sort(orderSort);
   const title=mode==='today'?'hôm nay':mode==='tomorrow'?'ngày mai':'ngày '+dm(d);
-  const tabs=[['today',`Hôm nay (${dmy(now)})`],['tomorrow','Ngày mai'],['pick','Chọn ngày']];
+  const tabs=[['today',`Hôm nay (${dmy(now)})`],['tomorrow','Ngày mai'],['pick','Ngày khác']];
+  const per=state.bsPer,[bf,bt]=per==='month'?[ym+'-01',d]:[d,d],all=bestSellers(bf,bt);
+  const bg=state.bsG,list=all.filter(x=>bg==='all'||x.g===bg),max=Math.max(1,...list.map(x=>x.qty));
+  const cnt=k=>all.filter(x=>k==='all'||x.g===k).reduce((a,x)=>a+x.qty,0);
+  const nOrders=Object.values(mm[0].orders).filter(o=>o.date===d&&o.status!=='huy').length;
   return`<div class="homebar"><div class="seg">${tabs.map(([k,l])=>`<button data-act="hm" data-k="${k}" aria-pressed="${mode===k}">${l}</button>`).join('')}</div>
     <div class="btns"><button class="btn" data-act="purchase">Nhập hàng</button><button class="btn primary" data-act="order">Thêm đơn</button></div></div>
   ${mode==='pick'?`<label class="f">Ngày muốn xem<input id="homePick" type="date" min="${START}" value="${d}"></label>`:''}
+  <h1 style="font-size:20px">${wd(d)}, ${dmy(d)}</h1>
   <div class="stats">
-    <div class="stat hero"><span>Doanh thu ${title}</span><b>${money(today.revTotal)}</b><small>Đơn đặt ${money(today.orders)} · Bán lẻ ${money(today.retail)}</small></div>
-    <div class="stat"><span>Đã nhận</span><b>${money(today.received)}</b><small>Còn thiếu ${money(today.left)}</small></div>
-    <div class="stat"><span>Doanh thu tháng ${+ym.slice(5)}</span><b>${money(mon.revTotal)}</b><small>Tính đến ${dm(d)}</small></div>
+    <div class="stat hero"><span>Doanh thu ${title}</span><b>${money(today.revTotal)}</b></div>
+    <div class="stat"><span>Đơn đặt ${title}</span><b>${money(today.orders)}</b><small>${nOrders} đơn giao trong ngày</small></div>
+    <div class="stat"><span>Bán lẻ ${title}</span><b>${money(today.retail)}</b></div>
   </div>
-  <p class="small muted num">${splitLine(today.got)}</p>
-  <div class="seg">${[['don','Đơn hàng theo ngày'],['lam','Đơn bánh cần làm']].map(([k,l])=>`<button data-act="ht" data-k="${k}" aria-pressed="${state.homeTab===k}">${l}</button>`).join('')}</div>
-  ${state.homeTab==='lam'?vMake([...late,...tod],d):`${late.length?`<section><h2>Quá hẹn, chưa bấm Đã giao (${late.length})</h2><div class="list">${late.map(([i,o])=>ticket(i,o)).join('')}</div></section>`:''}
-  <section><h2>Đơn giao ${title}, ${wd(d)} ${dm(d)} (${tod.length})</h2>
-   ${tod.length?`<div class="list">${[...tod].sort((a,b)=>closed(a[1])-closed(b[1])||orderSort(a,b)).map(([i,o],n,arr)=>(closed(o)&&(n===0||!closed(arr[n-1][1]))?`<div class="day-h">Đã giao (${arr.filter(x=>closed(x[1])).length})</div>`:'')+ticket(i,o)).join('')}</div>`:'<div class="empty">Chưa có đơn nào giao trong ngày này.</div>'}</section>
-  ${soon.length?`<section><h2>7 ngày sau đó (${soon.length})</h2><div class="list">${soon.map(([i,o])=>ticket(i,o)).join('')}</div></section>`:''}`}`;
+  <div class="stats">
+    <div class="stat wide"><span>Đã nhận</span><b>${money(today.received)}</b><small>Còn thiếu ${money(today.left)}</small></div>
+    <div class="stat"><span>Tiền mặt</span><b>${money(today.got.tm)}</b>${today.got.na?`<small>Chưa ghi hình thức ${money(today.got.na)}</small>`:''}</div>
+    <div class="stat"><span>Chuyển khoản</span><b>${money(today.got.ck)}</b></div>
+  </div>
+  <div class="stat"><span>Doanh thu tháng ${+ym.slice(5)}/${ym.slice(0,4)}, tính đến ${dm(d)}</span><b>${money(mon.revTotal)}</b><small>Đơn đặt ${money(mon.orders)} · Bán lẻ ${money(mon.retail)}</small></div>
+  <section><div class="sec-head"><h2>Bán chạy nhất</h2><div class="seg" style="min-width:210px;white-space:nowrap"><button data-act="bsp" data-k="day" aria-pressed="${per==='day'}">Trong ngày</button><button data-act="bsp" data-k="month" aria-pressed="${per==='month'}">Tháng này</button></div></div>
+   <div class="chips">${[['all','Tất cả'],...Object.entries(GROUP)].map(([k,l])=>`<button class="chip" data-act="bsg" data-k="${k}" aria-pressed="${bg===k}">${l} (${cnt(k)})</button>`).join('')}</div>
+   ${list.length?`<div class="rows">${list.map((x,i)=>`<div class="row bs"><span class="bs-rank">${i+1}</span>${thumb(x.pid,x.name)}<span class="grow">${esc(x.name)}<span class="sub">${GROUP[x.g]} · ${[x.orders?x.orders+' đơn đặt':'',x.retail?'bán lẻ '+x.retail:''].filter(Boolean).join(' + ')}</span><span class="bs-bar"><i style="width:${Math.round(x.qty/max*100)}%"></i></span></span><span class="bs-q"><b>${x.qty}</b><small>${money(x.amt)}</small></span></div>`).join('')}</div>`:'<div class="empty">Chưa bán được món nào trong khoảng này.</div>'}
+  </section>`;
 }
 
 function orderListHtml(){
@@ -1403,7 +1430,11 @@ document.addEventListener('click',async ev=>{
    case'debt':openDebt(id,ym);break;
    case'savedebt':saveDebt(b);break;
    case'armdel':{
-     if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Bấm lần nữa để xóa';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent='Xóa'}},4000);break}
+     if(!b.classList.contains('armed')){
+       b.classList.add('armed');b.textContent='Bấm lần nữa để xóa';
+       const ed=document.createElement('button');ed.className='btn sm';ed.textContent='Sửa lại';
+       Object.assign(ed.dataset,{act:b.dataset.kind==='orders'?'order':'purchase',id,ym});b.after(ed);
+       setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent='Xóa';ed.remove()}},6000);break}
      b.disabled=true;
      try{await write(()=>db.collection('m/'+ym+'/'+b.dataset.kind).doc(id).delete());toast('Đã xóa')}catch(e){toast(dbFail(e));b.disabled=false}break}
    case'ship':setShip(k==='1');break;
@@ -1419,6 +1450,8 @@ document.addEventListener('click',async ev=>{
    case'lchange':{const l=od.lines[+b.dataset.i];Object.assign(l,{pid:'',name:'',price:0,pick:false,custom:false,manual:false,made:false});$('lines').innerHTML=linesHtml();odSum();break}
    case'lcustom':{const l=od.lines[+b.dataset.i];l.custom=true;$('lines').innerHTML=linesHtml();$('l'+b.dataset.i+'n')?.focus();break}
    case'ht':state.homeTab=k;render();break;
+   case'bsp':state.bsPer=k;render();break;
+   case'bsg':state.bsG=k;render();break;
    case'shm':state.shMode=k;if(k==='month')state.shYm=ymOf(workDay());render();break;
    case'shym':state.shYm=shiftYm(state.shYm,+k);render();break;
    case'shg':state.shG=k;render();break;
