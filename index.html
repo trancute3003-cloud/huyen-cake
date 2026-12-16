@@ -354,7 +354,8 @@ td .btn{vertical-align:middle}
 
 <script>
 /*CORE*/
-const START='2027-01-01', START_YM='2027-01';
+/* Ngày sớm nhất được ghi sổ. Từ trước 2027 là để chạy thử. */
+const START='2026-11-01', START_YM='2026-11';
 const money=n=>Math.round(n||0).toLocaleString('vi-VN').replace(/,/g,'.')+' đ';
 const parseMoney=s=>{const d=String(s??'').replace(/\D/g,'');return d?Number(d):0};
 const fmtInput=n=>n?Number(n).toLocaleString('vi-VN').replace(/,/g,'.'):'';
@@ -474,7 +475,7 @@ const KINDS=['orders','retail','purchases','debts'];
 
 const pad=n=>String(n).padStart(2,'0');
 const realToday=()=>{const t=new Date();return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
-const workDay=()=>{const t=realToday();return t<START?START:t};
+const workDay=()=>realToday();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 
@@ -917,7 +918,7 @@ async function loadYear(){
 const hasData=m=>Object.keys(m.debts).length+Object.keys(m.orders).length+Object.keys(m.retail).length+Object.keys(m.purchases).length>0;
 function vReport(){
   const y=state.repYear,sel=state.repMonth,today=workDay();
-  const head=`<div class="head"><h1>Báo cáo</h1><div class="switch"><button data-act="ry" data-k="-1" aria-label="Năm trước" ${y<=2027?'disabled':''}>‹</button><b class="num">Năm ${y}</b><button data-act="ry" data-k="1" aria-label="Năm sau">›</button></div>
+  const head=`<div class="head"><h1>Báo cáo</h1><div class="switch"><button data-act="ry" data-k="-1" aria-label="Năm trước" ${y<=+START.slice(0,4)?'disabled':''}>‹</button><b class="num">Năm ${y}</b><button data-act="ry" data-k="1" aria-label="Năm sau">›</button></div>
    <button class="btn" data-act="export" ${state.yearReady?'':'disabled'}>Tải Excel cả năm</button></div>`;
   if(!state.yearReady)return head+'<div class="empty">Đang cộng số liệu cả năm…</div>';
   const cat=[P.products,P.sources],all=Array.from({length:12},(_,i)=>data(y+'-'+pad(i+1)));
