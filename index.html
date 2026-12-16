@@ -955,8 +955,8 @@ function vReport(){
   const s=summarize(all,...cat,from,upto(end));
   const nextDay=shiftDay(today,1),later=summarize(all,...cat,from>nextDay?from:nextDay,end);
   const label=sel==='all'?'cả năm '+y:'tháng '+sel+'/'+y;
-  const items=Object.entries(s.byItem).sort((a,b)=>b[1].amt-a[1].amt).slice(0,10);
-  const src=Object.entries(s.bySource).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const items=Object.entries(s.byItem).sort((a,b)=>b[1].amt-a[1].amt).slice(0,3);
+  const src=Object.entries(s.bySource).sort((a,b)=>b[1]-a[1]).slice(0,3);
   const cus=Object.entries(s.customers).filter(([,c])=>c.n>=2).sort((a,b)=>b[1].amt-a[1].amt).slice(0,10);
   const neg=v=>`<td class="${v<0?'neg':''}">${money(v)}</td>`;
   const card=(g,l)=>{const p=s.rev[g]-s.cost[g];return`<div class="gcard"><h3>${l}</h3><div><span>Doanh thu</span><span>${money(s.rev[g])}</span></div><div><span>Tiền nhập</span><span>${money(s.cost[g])}</span></div><div class="g"><span>Lãi</span><span class="${p<0?'neg':''}">${money(p)}</span></div></div>`};
@@ -975,8 +975,8 @@ function vReport(){
     <p class="small muted">Tính theo ngày nhận tiền.${s.flow.na?` Có ${money(s.flow.na)} chưa ghi hình thức, hãy mở đơn để chọn Tiền mặt hoặc Chuyển khoản.`:''}</p></section>
   <section><h2>Doanh thu và tiền nhập từng tháng</h2>${chart(months)}</section>
   <div class="two">
-   <section><h2>Bán chạy theo doanh thu</h2>${items.length?`<div class="rows">${items.map(([n,v])=>`<div class="row"><span class="grow">${esc(n)}${v.qty?`<span class="sub num">${v.qty} cái</span>`:''}</span><span class="amt">${money(v.amt)}</span></div>`).join('')}</div>`:'<div class="empty">Chưa có doanh thu.</div>'}</section>
-   <section><h2>Chi nhiều nhất</h2>${src.length?`<div class="rows">${src.map(([n,v])=>`<div class="row"><span class="grow">${esc(n)}</span><span class="amt">${money(v)}</span></div>`).join('')}</div>`:'<div class="empty">Chưa có khoản nhập.</div>'}</section>
+   <section><h2>Top 3 bán chạy theo doanh thu</h2>${items.length?`<div class="rows">${items.map(([n,v])=>`<div class="row"><span class="grow">${esc(n)}${v.qty?`<span class="sub num">${v.qty} cái</span>`:''}</span><span class="amt">${money(v.amt)}</span></div>`).join('')}</div>`:'<div class="empty">Chưa có doanh thu.</div>'}</section>
+   <section><h2>Top 3 chi nhiều nhất</h2>${src.length?`<div class="rows">${src.map(([n,v])=>`<div class="row"><span class="grow">${esc(n)}</span><span class="amt">${money(v)}</span></div>`).join('')}</div>`:'<div class="empty">Chưa có khoản nhập.</div>'}</section>
   </div>
   ${cus.length?`<section><h2>Khách quay lại</h2><div class="rows">${cus.map(([n,c])=>`<div class="row"><span class="grow">${esc(n)}<span class="sub">${c.n} đơn${c.contact?' · '+esc(c.contact):''}</span></span><span class="amt">${money(c.amt)}</span></div>`).join('')}</div></section>`:''}
   <section><h2>Bảng từng tháng</h2><div class="tscroll"><table><thead><tr><th>Tháng</th><th>Doanh thu</th><th>Tiền nhập</th><th>Lợi nhuận</th><th>Excel</th></tr></thead><tbody>
